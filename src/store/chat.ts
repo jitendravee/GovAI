@@ -1,128 +1,91 @@
-import { create } from "zustand";
-import { v4 } from "uuid";
-import store from "store2";
+'use client';
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { v4 as uuidv4 } from 'uuid';
+import { Chat, ChatMessage, SchemeContext } from '@/types';
 
-export interface UseChatProps {
-  chat: Chat[];
+interface ChatStore {
+  chats: Chat[];
+  selectedChatId: string | null;
   selectedChat: Chat | undefined;
-  setChat: (payload: Chat) => void;
-  addChat: (callback?: (id: string) => void) => void;
-  editChat: (id: string, payload: Partial<Chat>) => void;
-  addMessage: (id: string, action: ChatContent) => void;
-  setSelectedChat: (payload: { id: string }) => void;
-  removeChat: (pyload: { id: string }) => void;
+  addChat: (schemeContext?: SchemeContext) => string;
+  removeChat: (id: string) => void;
+  selectChat: (id: string) => void;
+  addMessage: (chatId: string, message: ChatMessage) => void;
+  editChatRole: (chatId: string, role: string) => void;
   clearAll: () => void;
 }
 
-type Chat = {
-  id: string;
-  role: string;
-  content: ChatContent[];
-};
+export const useChatStore = create<ChatStore>()(
+  persist(
+    (set, get) => ({
+      chats: [],
+      selectedChatId: null,
+      selectedChat: undefined,
 
-type ChatContent = {
-  emitter: ChatContentEmmiter;
-  message: string;
-};
-
-type ChatContentEmmiter = "gpt" | "user" | "error";
-
-const savedChats = JSON.parse(store.session("@chat"));
-const getSafeSavedChats = () => {
-  if (Array.isArray(savedChats) && savedChats.length > 0) {
-    return savedChats;
-  }
-
-  return undefined;
-};
-
-const initialChatState: Chat[] = getSafeSavedChats() || [
-  {
-    id: "1",
-    role: "About this website",
-    content: [
-      {
-        emitter: "user",
-        message: "What website is this?",
-      },
-      {
-        emitter: "gpt",
-        message:
-          "This website is a Place people can come and gather the requirements of the list of documents they need as to complete the document making process.",
-      },
-    ],
-  },
-  {
-    id: "2",
-    role: "",
-    content: [
-      {
-        emitter: "",
-        message: "",
-      },
-      {
-        emitter: "",
-        message: "",
-      },
-    ],
-  },
-];
-
-export const useChat = create<UseChatProps>((set, get) => ({
-  chat: initialChatState,
-  selectedChat: initialChatState[0],
-  setChat: async (payload) => set(({ chat }) => ({ chat: [...chat, payload] })),
-  addChat: async (callback) => {
-    const hasNewChat = get().chat.find(({ content }) => content.length === 0);
-
-    if (!hasNewChat) {
-      const id = v4();
-      get().setChat({
-        role: "New chat",
-        id: id,
-        content: [],
-      });
-      get().setSelectedChat({ id });
-      if (callback) callback(id);
-    } else {
-      const { id } = hasNewChat;
-      get().setSelectedChat({ id });
-      if (callback) callback(id);
-    }
-  },
-  editChat: async (id, payload) =>
-    set(({ chat }) => {
-      const selectedChat = chat.findIndex((query) => query.id === id);
-      if (selectedChat > -1) {
-        chat[selectedChat] = { ...chat[selectedChat], ...payload };
-        return { chat, selectedChat: chat[selectedChat] };
-      }
-      return {};
-    }),
-  addMessage: async (id, action) =>
-    set(({ chat }) => {
-      const selectedChat = chat.findIndex((query) => query.id === id),
-        props = chat[selectedChat];
-
-      if (selectedChat > -1) {
-        chat[selectedChat] = {
-          ...props,
-          content: [...props["content"], action],
+      addChat: (schemeContext?: SchemeContext) => {
+        const id = uuidv4();
+        const role = schemeContext ? `💬 ${schemeContext.schemeName}` : 'New Chat';
+        const newChat: Chat = {
+          id,
+          role,
+          content: [],
+          schemeContext,
+          createdAt: Date.now(),
         };
-        return { chat, selectedChat: chat[selectedChat] };
-      }
+        set((state) => ({
+          chats: [newChat, ...state.chats],
+          selectedChatId: id,
+          selectedChat: newChat,
+        }));
+        return id;
+      },
 
-      return {};
+      removeChat: (id: string) => {
+        set((state) => {
+          const newChats = state.chats.filter((c) => c.id !== id);
+          const isSelected = state.selectedChatId === id;
+          return {
+            chats: newChats,
+            selectedChatId: isSelected ? (newChats[0]?.id ?? null) : state.selectedChatId,
+            selectedChat: isSelected ? newChats[0] : state.selectedChat,
+          };
+        });
+      },
+
+      selectChat: (id: string) => {
+        set((state) => ({
+          selectedChatId: id,
+          selectedChat: state.chats.find((c) => c.id === id),
+        }));
+      },
+
+      addMessage: (chatId: string, message: ChatMessage) => {
+        set((state) => {
+          const chats = state.chats.map((c) => {
+            if (c.id !== chatId) return c;
+            return { ...c, content: [...c.content, message] };
+          });
+          const selectedChat = chats.find((c) => c.id === chatId);
+          return { chats, selectedChat };
+        });
+      },
+
+      editChatRole: (chatId: string, role: string) => {
+        set((state) => {
+          const chats = state.chats.map((c) => {
+            if (c.id !== chatId) return c;
+            return { ...c, role };
+          });
+          const selectedChat = chats.find((c) => c.id === chatId);
+          return { chats, selectedChat };
+        });
+      },
+
+      clearAll: () => set({ chats: [], selectedChatId: null, selectedChat: undefined }),
     }),
-  setSelectedChat: async (payload) =>
-    set(({ chat }) => {
-      const selectedChat = chat.find(({ id }) => id === payload.id);
-      return { selectedChat: selectedChat };
-    }),
-  removeChat: async (payload) =>
-    set(({ chat }) => {
-      const newChat = chat.filter(({ id }) => id !== payload.id);
-      return { chat: newChat };
-    }),
-  clearAll: async () => set({ chat: [], selectedChat: undefined }),
-}));
+    {
+      name: 'govai-chats',
+    }
+  )
+);
