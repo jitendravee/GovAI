@@ -28,18 +28,22 @@ export default function OnboardingPage() {
   const [step, setStep] = useState(1);
   const [saving, setSaving] = useState(false);
   const [profile, setProfile] = useState<UserProfile>({
-    age: undefined,
-    gender: undefined,
-    state: '',
+    age: 28,
+    gender: 'male',
+    state: 'Maharashtra',
     district: '',
-    income: '',
-    category: undefined,
-    occupation: '',
-    maritalStatus: undefined,
-    hasAadhaar: false,
-    hasPan: false,
-    hasRationCard: false,
-    hasBankAccount: false,
+    income: '1L-3L',
+    category: 'obc',
+    occupation: 'farmer',
+    maritalStatus: 'married',
+    hasAadhaar: true,
+    hasPan: true,
+    hasRationCard: true,
+    hasBankAccount: true,
+    hasIncomeCertificate: false,
+    hasCasteCertificate: false,
+    hasDomicileCertificate: true,
+    hasLandRecords: false,
   });
 
   const update = (key: keyof UserProfile, value: unknown) => {
@@ -49,13 +53,13 @@ export default function OnboardingPage() {
   const handleSubmit = async () => {
     setSaving(true);
     try {
+      const completedProfile = { ...profile, isCompleted: true };
       await fetch('/api/profile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...profile, isCompleted: true }),
-      });
-      // Store in localStorage as backup
-      localStorage.setItem('govai-profile', JSON.stringify({ ...profile, isCompleted: true }));
+        body: JSON.stringify(completedProfile),
+      }).catch(() => {});
+      localStorage.setItem('govai-profile', JSON.stringify(completedProfile));
       router.push('/dashboard');
     } catch (err) {
       console.error(err);
@@ -309,45 +313,51 @@ export default function OnboardingPage() {
                   This helps us guide you accurately. Toggle what you have.
                 </p>
 
-                {[
-                  { key: 'hasAadhaar' as const, label: 'Aadhaar Card', icon: '🪪', desc: 'UIDAI 12-digit identity' },
-                  { key: 'hasPan' as const, label: 'PAN Card', icon: '💳', desc: 'Income Tax identifier' },
-                  { key: 'hasRationCard' as const, label: 'Ration Card', icon: '🏠', desc: 'BPL/APL card' },
-                  { key: 'hasBankAccount' as const, label: 'Bank Account', icon: '🏦', desc: 'Active savings/current account' },
-                ].map((doc) => (
-                  <div
-                    key={doc.key}
-                    onClick={() => update(doc.key, !profile[doc.key])}
-                    className={`flex items-center justify-between p-4 rounded-xl border cursor-pointer transition-all duration-200 ${
-                      profile[doc.key]
-                        ? 'border-brand-500/60 bg-brand-600/10'
-                        : 'border-slate-700 bg-slate-800/50 hover:border-slate-600'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="text-2xl">{doc.icon}</span>
-                      <div>
-                        <p className="text-sm font-medium text-white">{doc.label}</p>
-                        <p className="text-xs text-slate-500">{doc.desc}</p>
-                      </div>
-                    </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {[
+                    { key: 'hasAadhaar' as const, label: 'Aadhaar Card', icon: '🪪', desc: 'UIDAI 12-digit ID' },
+                    { key: 'hasPan' as const, label: 'PAN Card', icon: '💳', desc: 'Income Tax e-PAN' },
+                    { key: 'hasRationCard' as const, label: 'Ration Card', icon: '🌾', desc: 'NFSA / BPL Family ID' },
+                    { key: 'hasBankAccount' as const, label: 'Bank Account', icon: '🏦', desc: 'DBT-linked account' },
+                    { key: 'hasIncomeCertificate' as const, label: 'Income Certificate', icon: '📄', desc: 'Aay Praman Patra' },
+                    { key: 'hasCasteCertificate' as const, label: 'Caste Certificate', icon: '📜', desc: 'OBC / SC / ST Cert' },
+                    { key: 'hasDomicileCertificate' as const, label: 'Domicile Certificate', icon: '🏡', desc: 'State Residence Proof' },
+                    { key: 'hasLandRecords' as const, label: 'Land Records (7/12)', icon: '🚜', desc: 'Khasra / Khatauni' },
+                  ].map((doc) => (
                     <div
-                      className={`w-10 h-6 rounded-full transition-all duration-200 flex items-center px-1 ${
-                        profile[doc.key] ? 'bg-brand-600' : 'bg-slate-700'
+                      key={doc.key}
+                      onClick={() => update(doc.key, !profile[doc.key])}
+                      className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all duration-200 ${
+                        profile[doc.key]
+                          ? 'border-brand-500/60 bg-brand-600/15'
+                          : 'border-slate-700 bg-slate-800/50 hover:border-slate-600'
                       }`}
                     >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="text-xl flex-shrink-0">{doc.icon}</span>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-white truncate">{doc.label}</p>
+                          <p className="text-[11px] text-slate-400 truncate">{doc.desc}</p>
+                        </div>
+                      </div>
                       <div
-                        className={`w-4 h-4 rounded-full bg-white shadow transition-transform duration-200 ${
-                          profile[doc.key] ? 'translate-x-4' : 'translate-x-0'
+                        className={`w-9 h-5 rounded-full transition-all duration-200 flex items-center px-0.5 flex-shrink-0 ${
+                          profile[doc.key] ? 'bg-brand-600' : 'bg-slate-700'
                         }`}
-                      />
+                      >
+                        <div
+                          className={`w-4 h-4 rounded-full bg-white shadow transition-transform duration-200 ${
+                            profile[doc.key] ? 'translate-x-4' : 'translate-x-0'
+                          }`}
+                        />
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
 
                 <div className="mt-4 p-3 bg-gov-saffron/10 border border-gov-saffron/20 rounded-xl">
                   <p className="text-xs text-gov-saffron">
-                    💡 You can update this later in your profile settings
+                    💡 Missing any certificate? GovAI will guide you step-by-step on how to obtain it!
                   </p>
                 </div>
               </motion.div>

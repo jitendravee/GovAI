@@ -8,20 +8,23 @@ interface ChatStore {
   chats: Chat[];
   selectedChatId: string | null;
   selectedChat: Chat | undefined;
+  pendingPrompt: string | null;
   addChat: (schemeContext?: SchemeContext) => string;
   removeChat: (id: string) => void;
   selectChat: (id: string) => void;
   addMessage: (chatId: string, message: ChatMessage) => void;
   editChatRole: (chatId: string, role: string) => void;
+  setPendingPrompt: (prompt: string | null) => void;
   clearAll: () => void;
 }
 
 export const useChatStore = create<ChatStore>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       chats: [],
       selectedChatId: null,
       selectedChat: undefined,
+      pendingPrompt: null,
 
       addChat: (schemeContext?: SchemeContext) => {
         const id = uuidv4();
@@ -82,10 +85,17 @@ export const useChatStore = create<ChatStore>()(
         });
       },
 
-      clearAll: () => set({ chats: [], selectedChatId: null, selectedChat: undefined }),
+      setPendingPrompt: (pendingPrompt: string | null) => set({ pendingPrompt }),
+
+      clearAll: () => set({ chats: [], selectedChatId: null, selectedChat: undefined, pendingPrompt: null }),
     }),
     {
       name: 'govai-chats',
+      partialize: (state) => ({
+        chats: state.chats,
+        selectedChatId: state.selectedChatId,
+        selectedChat: state.selectedChat,
+      }),
     }
   )
 );
